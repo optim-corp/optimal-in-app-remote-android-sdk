@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.5.0] - 2026-12-10
+
+### Changed
+
+- Added support for communication via a proxy server.
+  - Both using the device's proxy settings (automatic setting, default) and specifying a proxy manually are supported.
+  - Proxies that require authentication (Basic or Digest authentication) are supported.
+
+> [!NOTE]
+> Please refer to [CUSTOMIZE.en.md](./docs/CUSTOMIZE.en.md) for details on proxy support, and [LIMITATIONS.en.md](./docs/LIMITATIONS.en.md) for its limitations.
+
 ## [2.4.1] - 2026-06-23
 
 ### Changed

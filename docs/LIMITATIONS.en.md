@@ -17,3 +17,18 @@
 13. TextureView animation cannot be captured. The operator tool side will be displayed without animation.
 14. On Android 13 or later, remote control is only available for Views within the Window type "Application windows" that the SDK-integrated app belongs to. Please refer to the following link for more information about "Application windows":
     - https://developer.android.com/reference/android/view/WindowManager.LayoutParams#type
+
+## Limitations when using a proxy
+
+1.  Only HTTP proxies are supported.
+2.  Only Basic and Digest authentication are supported for proxy authentication.
+    - Digest authentication is supported only when the algorithm is MD5 and the qop is auth.
+3.  When using the device's proxy settings (automatic setting), settings by automatic proxy configuration (PAC) are not supported.
+4.  Due to OS restrictions, credentials cannot be obtained from the device's proxy settings. For a proxy that requires authentication, the credentials must be set from the app.
+5.  Only alphanumeric characters and `-._~!$&'()*+,;=` can be used in the username and password (characters such as `@`, `:`, `/`, spaces, and full-width characters cannot be used).
+6.  A host name that starts with a digit (for example, `1proxy.example.com`) cannot be specified with `ORIASession.applyProxy`. In this case, specify the proxy by its IP address.
+7.  With the automatic setting, if the device's proxy settings are changed after `ORIASession.open` is called, the change may not be reflected in communications such as screen sharing. To use the changed settings, start remote assistance again.
+8.  If the proxy requests authentication for communications such as issuing the receipt number after the receipt number has been displayed, the SDK restarts from issuing the receipt number after the credentials are set. The operator needs to enter the new receipt number.
+9.  If the proxy requests authentication only for communications such as screen sharing (for example, with a proxy that allows communications such as issuing the receipt number without authentication but requires authentication only for communications such as screen sharing), `IORIAProxyAuthCallback.onProxyAuthRequired` is not called and the connection fails. When using such a proxy, set the credentials before starting remote assistance.
+10. If the credentials are not set after `IORIAProxyAuthCallback.onProxyAuthRequired` is called (for example, when the user cancels the input or `IORIAProxyAuthResponder.setProxyCredential` returns `false`), the SDK keeps displaying the connecting screen and waits until the user cancels the connection (no timeout occurs).
+11. Voice call communications via a proxy are not guaranteed to work.

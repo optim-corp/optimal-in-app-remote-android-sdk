@@ -14,6 +14,7 @@ This documentation in Japanese is here: [日本語ドキュメント](README.md)
   1. English / Japanese environment
      - The default language is English.
   1. Access to the Internet is required.
+     - To connect via a proxy server, please refer to [CUSTOMIZE.en.md](./docs/CUSTOMIZE.en.md).
 - Required development environment
   - Android Studio
 

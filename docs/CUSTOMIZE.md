@@ -338,3 +338,227 @@ session.setGpuCaptureEnabled(false);
 
 > [!NOTE]
 > `setGpuCaptureEnabled` は Android 8（API 26）以上で有効です。それ以前のバージョンで呼び出した場合は無視されます。
+
+## プロキシ経由で通信する
+
+SDK の通信をプロキシサーバー経由で行うことができます。
+
+既定では、端末のプロキシ設定を使用します（自動設定）。プロキシを手動で指定する場合や、認証情報を設定する場合は、`ORIASession.open` を呼ぶ前に `ORIASession.applyProxy` を呼んでください。
+
+> [!NOTE]
+> プロキシを利用する場合の制約事項は「[制約事項](./LIMITATIONS.md)」をご参照ください。
+
+### 1. プロキシを設定する
+
+`ORIASession.applyProxy` の引数で、以下のいずれかの設定を指定します。
+
+| 設定     | 呼び出し方                 | 内容                                                                                                           |
+| -------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 自動設定 | `applyProxy()`             | 端末のプロキシ設定を使用します（既定）。端末にプロキシが設定されていない場合は、プロキシを経由せずに接続します |
+| 手動設定 | `applyProxy(server, port)` | プロキシのホスト名（または IP アドレス）とポート番号を指定します                                               |
+
+認証情報もあわせて指定する場合は、「[2. 認証付きプロキシを使用する](#2-認証付きプロキシを使用する)」をご参照ください。
+
+ここでは例として、チュートリアルの「[2. ボタンをクリックするオペレーターとの接続を開始させます](../README.md#2-ボタンをクリックするオペレーターとの接続を開始させます)」の `onCreate` メソッドで、ORIASession インスタンスを取得した後にプロキシを設定します。
+
+`applyProxy` は呼び出すたびに認証情報も置き換えるため、ボタンのクリック時など、接続のたびに呼び出さないでください。
+
+<details open>
+<summary>Kotlin</summary>
+
+```kotlin
+// ...
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // ...
+        // ORIASession インスタンスを取得します。
+        mSession = app.session
+        // ...
+        // プロキシのホスト名とポート番号を指定します。
+        // 端末のプロキシ設定を使用する（自動設定に戻す）場合は、引数なしで applyProxy() を呼び出します。
+        mSession?.let { session ->
+            if (!session.applyProxy("proxy.example.com", 8080)) {
+                // 設定できなかった場合の処理を行います。
+            }
+        }
+        // ...
+    }
+// ...
+```
+
+</details>
+
+<details>
+<summary>Java</summary>
+
+```java
+// ...
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        // ...
+        // ORIASession インスタンスを取得します。
+        mSession = app.getSession();
+        // ...
+        // プロキシのホスト名とポート番号を指定します。
+        // 端末のプロキシ設定を使用する（自動設定に戻す）場合は、引数なしで applyProxy() を呼び出します。
+        if (!mSession.applyProxy("proxy.example.com", 8080)) {
+            // 設定できなかった場合の処理を行います。
+        }
+        // ...
+    }
+// ...
+```
+
+</details>
+
+`applyProxy` は、呼び出すたびに設定全体（認証情報を含む）を置き換えます。
+引数なしで呼び出すと、既定の状態（自動設定、認証情報なし）に戻ります。
+
+`applyProxy` は、設定できた場合に `true` を返します。
+以下の場合は `false` を返し、設定は変更されません。
+- オペレーターとの接続中
+- ホスト名が空、またはポート番号が 1 〜 65535 の範囲外
+- SDK が受け付けられない形式のホスト名（「[制約事項](./LIMITATIONS.md)」を参照）
+- ユーザー名またはパスワードが空の場合、または使えない文字を含む場合（「[制約事項](./LIMITATIONS.md)」を参照）
+
+`applyProxy` で設定した内容は、次に `ORIASession.open` を呼んだときから使用されます。
+
+### 2. 認証付きプロキシを使用する
+
+認証付きプロキシ（Basic 認証・Digest 認証）を使用する場合は、以下のいずれかの方法で認証情報を設定します。
+
+1. オペレーターとの接続を開始する前に設定する
+1. プロキシから認証を求められたときに設定する
+
+端末のプロキシ設定から認証情報は取得できません。自動設定で認証付きプロキシを使用する場合も、いずれかの方法で認証情報を設定してください。
+
+ユーザー名とパスワードに使える文字には制限があります（「[制約事項](./LIMITATIONS.md)」を参照）。空の文字列は指定できません。
+
+認証情報はアプリのメモリ上にのみ保持され、保存されません。アプリのプロセスが終了した場合は、認証情報を設定し直してください。
+
+#### オペレーターとの接続を開始する前に設定する
+
+`ORIASession.applyProxy` の引数でユーザー名とパスワードを指定するか、`ORIASession.setProxyCredential` で認証情報だけを設定します。
+
+<details open>
+<summary>Kotlin</summary>
+
+```kotlin
+// 手動設定と認証情報を指定します。
+mSession?.applyProxy("proxy.example.com", 8080, "USERNAME", "PASSWORD")
+// 自動設定と認証情報を指定します。
+mSession?.applyProxy(username = "USERNAME", password = "PASSWORD")
+// 認証情報だけを設定します。
+mSession?.setProxyCredential("USERNAME", "PASSWORD")
+```
+
+</details>
+
+<details>
+<summary>Java</summary>
+
+```java
+// 手動設定と認証情報を指定します。
+mSession.applyProxy("proxy.example.com", 8080, "USERNAME", "PASSWORD");
+// 自動設定と認証情報を指定します。
+mSession.applyProxy("USERNAME", "PASSWORD");
+// 認証情報だけを設定します。
+mSession.setProxyCredential("USERNAME", "PASSWORD");
+```
+
+</details>
+
+認証情報を設定済みの場合、SDK はプロキシから認証を求められると、設定済みの認証情報で認証します。
+
+> [!WARNING]
+> `applyProxy` を呼ぶと、`setProxyCredential` で設定した認証情報は、`applyProxy` に指定したユーザー名とパスワードに置き換えられます。ユーザー名とパスワードを指定していない場合は、`setProxyCredential` で設定した認証情報が消去されます。
+> `setProxyCredential` を使う場合は、`applyProxy` の後に呼んでください。
+
+#### プロキシから認証を求められたときに設定する
+
+認証情報を設定していない状態、または設定した認証情報が拒否された状態で、プロキシから認証を求められた（HTTP 407 Proxy Authentication Required）場合、SDK は `IORIAProxyAuthCallback` の `onProxyAuthRequired` メソッドを呼び出します。  
+アプリでユーザーに認証情報を入力してもらい、引数の `responder`（`IORIAProxyAuthResponder`）の `setProxyCredential` で設定してください。  
+設定すると、SDK はオペレーターとの接続を再開します。
+
+SDK は、認証情報を入力する画面を表示しません。`ORIASession.setProxyAuthCallback` でコールバックを設定していない場合、プロキシから認証を求められると、接続はサーバーエラーで失敗します。
+
+<details open>
+<summary>Kotlin</summary>
+
+```kotlin
+// ...
+import jp.co.optim.optimalremote.IORIAProxyAuthCallback
+import jp.co.optim.optimalremote.IORIAProxyAuthResponder
+// ...
+
+class MainActivity : Activity(), IORIASessionCallback, IORIAProxyAuthCallback, View.OnClickListener {
+    // ...
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // ...
+        // 接続の開始イベントと終了イベントのイベントリスナーを設定します。
+        mSession?.setSessionCallback(this, Handler(mainLooper))
+        // プロキシから認証を求められたときのコールバックを設定します。
+        mSession?.setProxyAuthCallback(this, Handler(mainLooper))
+        // ...
+    }
+
+    // プロキシから認証を求められたときに呼び出されます。
+    override fun onProxyAuthRequired(responder: IORIAProxyAuthResponder) {
+        // アプリ独自の画面でユーザー名とパスワードを入力してもらいます。
+        // ...
+        // 入力された認証情報を設定すると、SDK がオペレーターとの接続を再開します。
+        responder.setProxyCredential(username, password)
+    }
+
+// ...
+}
+```
+
+</details>
+
+<details>
+<summary>Java</summary>
+
+```java
+// ...
+import jp.co.optim.optimalremote.IORIAProxyAuthCallback;
+import jp.co.optim.optimalremote.IORIAProxyAuthResponder;
+// ...
+
+public class MainActivity extends Activity implements IORIASessionCallback, IORIAProxyAuthCallback, OnClickListener {
+    // ...
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        // ...
+        // 接続の開始イベントと終了イベントのイベントリスナーを設定します。
+        mSession.setSessionCallback(this, new Handler());
+        // プロキシから認証を求められたときのコールバックを設定します。
+        mSession.setProxyAuthCallback(this, new Handler());
+        // ...
+    }
+
+    // プロキシから認証を求められたときに呼び出されます。
+    @Override
+    public void onProxyAuthRequired(IORIAProxyAuthResponder responder) {
+        // アプリ独自の画面でユーザー名とパスワードを入力してもらいます。
+        // ...
+        // 入力された認証情報を設定すると、SDK がオペレーターとの接続を再開します。
+        responder.setProxyCredential(username, password);
+    }
+
+// ...
+}
+```
+
+</details>
+
+`setProxyCredential` で認証情報を設定した後に、再び `onProxyAuthRequired` が呼び出された場合は、設定した認証情報がプロキシに拒否されたことを表します。
+
+- `onProxyAuthRequired` は、`setProxyAuthCallback` で指定したハンドラーから呼び出されます。ハンドラーに `null` を指定した場合は、メインスレッドから呼び出されます。
+- 認証情報を設定するまで、SDK は接続中の画面を表示したまま待機します。ユーザーはこの画面から接続をキャンセルできます。
+- `setProxyCredential` は `IORIAProxyAuthResponder` のメソッドで、`ORIASession` も `IORIAProxyAuthResponder` を実装しています。`ORIASession.setProxyCredential` と `responder.setProxyCredential` は、以下のとおり同じように動作します。
+- `setProxyCredential` は、設定できた場合に `true` を返します。空の場合、または使えない文字を含む場合は `false` を返し、認証情報は変更されません。
+- `setProxyCredential` で設定した認証情報は、次回以降の接続にも使用されます（`applyProxy` を呼ぶまで保持されます）。
+
+> [!NOTE]
+> `onProxyAuthRequired` は、1 回の認証要求につき、1 回呼び出されます。  
+> 画面の回転などで Activity が再生成される場合は、渡された `responder` をアプリで保持し、認証情報の入力画面を復元してください。

@@ -340,3 +340,227 @@ session.setGpuCaptureEnabled(false);
 
 > [!NOTE]
 > `setGpuCaptureEnabled` is effective on Android 8 (API 26) and above. Calling it on earlier versions has no effect.
+
+## Communicating via a proxy
+
+The SDK can communicate via a proxy server.
+
+By default, the SDK uses the device's proxy settings (automatic setting). To specify a proxy manually or to set credentials, call `ORIASession.applyProxy` before calling `ORIASession.open`.
+
+> [!NOTE]
+> Please refer to "[Limitations](./LIMITATIONS.en.md)" for the limitations when using a proxy.
+
+### 1. Configure the proxy
+
+Specify one of the following settings with the arguments of `ORIASession.applyProxy`.
+
+| Setting           | Call                       | Description                                                                                                                 |
+| ----------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Automatic setting | `applyProxy()`             | Uses the device's proxy settings (default). If no proxy is configured on the device, connects without going through a proxy |
+| Manual setting    | `applyProxy(server, port)` | Specifies the proxy host name (or IP address) and port number                                                               |
+
+To specify the credentials as well, please refer to "[2. Use a proxy that requires authentication](#2-use-a-proxy-that-requires-authentication)".
+
+In this example, the proxy is configured in the `onCreate` method of "[2. Start remote assistance when clicking button](../README.en.md#2-start-remote-assistance-when-clicking-button)" of the tutorial, after getting the ORIASession instance.
+
+Each call to `applyProxy` also replaces the credentials, so do not call it every time you start remote assistance, such as when the button is clicked.
+
+<details open>
+<summary>Kotlin</summary>
+
+```kotlin
+// ...
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // ...
+        // Get an ORIASession instance.
+        mSession = app.session
+        // ...
+        // Specify the proxy host name and port number.
+        // To use the device's proxy settings (to return to the automatic setting), call applyProxy() without arguments.
+        mSession?.let { session ->
+            if (!session.applyProxy("proxy.example.com", 8080)) {
+                // Handle the case where the proxy cannot be configured.
+            }
+        }
+        // ...
+    }
+// ...
+```
+
+</details>
+
+<details>
+<summary>Java</summary>
+
+```java
+// ...
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        // ...
+        // Get an ORIASession instance.
+        mSession = app.getSession();
+        // ...
+        // Specify the proxy host name and port number.
+        // To use the device's proxy settings (to return to the automatic setting), call applyProxy() without arguments.
+        if (!mSession.applyProxy("proxy.example.com", 8080)) {
+            // Handle the case where the proxy cannot be configured.
+        }
+        // ...
+    }
+// ...
+```
+
+</details>
+
+Each call to `applyProxy` replaces the entire setting (including the credentials).
+Calling it without arguments returns to the default state (automatic setting, no credentials).
+
+`applyProxy` returns `true` if the setting is applied.
+In the following cases, it returns `false` and the setting is not changed.
+- Remote assistance is in progress
+- The host name is empty, or the port number is outside the range of 1 to 65535
+- The host name is in a format that the SDK does not accept (see "[Limitations](./LIMITATIONS.en.md)")
+- The username or password is empty or contains characters that cannot be used (see "[Limitations](./LIMITATIONS.en.md)")
+
+The setting applied with `applyProxy` is used from the next call to `ORIASession.open`.
+
+### 2. Use a proxy that requires authentication
+
+To use a proxy that requires authentication (Basic or Digest authentication), set the credentials in one of the following ways.
+
+1. Set them before starting remote assistance
+1. Set them when the proxy requests authentication
+
+Credentials cannot be obtained from the device's proxy settings. When using a proxy that requires authentication with the automatic setting, set the credentials in one of the ways above as well.
+
+The characters that can be used in the username and password are limited (see "[Limitations](./LIMITATIONS.en.md)"). Empty strings cannot be specified.
+
+Credentials are kept only in the app's memory and are not saved. When the app process terminates, set the credentials again.
+
+#### Set the credentials before starting remote assistance
+
+Specify the username and password with the arguments of `ORIASession.applyProxy`, or set only the credentials with `ORIASession.setProxyCredential`.
+
+<details open>
+<summary>Kotlin</summary>
+
+```kotlin
+// Specify the manual setting and the credentials.
+mSession?.applyProxy("proxy.example.com", 8080, "USERNAME", "PASSWORD")
+// Specify the automatic setting and the credentials.
+mSession?.applyProxy(username = "USERNAME", password = "PASSWORD")
+// Set only the credentials.
+mSession?.setProxyCredential("USERNAME", "PASSWORD")
+```
+
+</details>
+
+<details>
+<summary>Java</summary>
+
+```java
+// Specify the manual setting and the credentials.
+mSession.applyProxy("proxy.example.com", 8080, "USERNAME", "PASSWORD");
+// Specify the automatic setting and the credentials.
+mSession.applyProxy("USERNAME", "PASSWORD");
+// Set only the credentials.
+mSession.setProxyCredential("USERNAME", "PASSWORD");
+```
+
+</details>
+
+If the credentials have been set, the SDK authenticates with them when the proxy requests authentication.
+
+> [!WARNING]
+> Calling `applyProxy` replaces the credentials set with `setProxyCredential` with the username and password specified in `applyProxy`. If the username and password are not specified, the credentials set with `setProxyCredential` are cleared.
+> If you use `setProxyCredential`, call it after `applyProxy`.
+
+#### Set the credentials when the proxy requests authentication
+
+If the proxy requests authentication (HTTP 407 Proxy Authentication Required) while no credentials have been set, or after the credentials set have been rejected, the SDK calls the `onProxyAuthRequired` method of `IORIAProxyAuthCallback`.  
+Let the user enter the credentials in your app, and set them with `setProxyCredential` of the `responder` argument (`IORIAProxyAuthResponder`).  
+Once they are set, the SDK resumes connecting to the operator.
+
+The SDK does not display a screen for entering credentials. If no callback has been set with `ORIASession.setProxyAuthCallback`, the connection fails with a server error when the proxy requests authentication.
+
+<details open>
+<summary>Kotlin</summary>
+
+```kotlin
+// ...
+import jp.co.optim.optimalremote.IORIAProxyAuthCallback
+import jp.co.optim.optimalremote.IORIAProxyAuthResponder
+// ...
+
+class MainActivity : Activity(), IORIASessionCallback, IORIAProxyAuthCallback, View.OnClickListener {
+    // ...
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // ...
+        // Set an event listener of beginning remote assistance event and ending.
+        mSession?.setSessionCallback(this, Handler(mainLooper))
+        // Set the callback called when the proxy requests authentication.
+        mSession?.setProxyAuthCallback(this, Handler(mainLooper))
+        // ...
+    }
+
+    // Called when the proxy requests authentication.
+    override fun onProxyAuthRequired(responder: IORIAProxyAuthResponder) {
+        // Let the user enter the username and password on your app's own screen.
+        // ...
+        // Setting the entered credentials makes the SDK resume connecting to the operator.
+        responder.setProxyCredential(username, password)
+    }
+
+// ...
+}
+```
+
+</details>
+
+<details>
+<summary>Java</summary>
+
+```java
+// ...
+import jp.co.optim.optimalremote.IORIAProxyAuthCallback;
+import jp.co.optim.optimalremote.IORIAProxyAuthResponder;
+// ...
+
+public class MainActivity extends Activity implements IORIASessionCallback, IORIAProxyAuthCallback, OnClickListener {
+    // ...
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        // ...
+        // Set an event listener of beginning remote assistance event and ending.
+        mSession.setSessionCallback(this, new Handler());
+        // Set the callback called when the proxy requests authentication.
+        mSession.setProxyAuthCallback(this, new Handler());
+        // ...
+    }
+
+    // Called when the proxy requests authentication.
+    @Override
+    public void onProxyAuthRequired(IORIAProxyAuthResponder responder) {
+        // Let the user enter the username and password on your app's own screen.
+        // ...
+        // Setting the entered credentials makes the SDK resume connecting to the operator.
+        responder.setProxyCredential(username, password);
+    }
+
+// ...
+}
+```
+
+</details>
+
+If `onProxyAuthRequired` is called again after the credentials have been set with `setProxyCredential`, it means that the proxy rejected the credentials set.
+
+- `onProxyAuthRequired` is called from the handler specified with `setProxyAuthCallback`. If `null` is specified as the handler, it is called from the main thread.
+- Until the credentials are set, the SDK waits while displaying the connecting screen. The user can cancel the connection from this screen.
+- `setProxyCredential` is a method of `IORIAProxyAuthResponder`, which `ORIASession` also implements. `ORIASession.setProxyCredential` and `responder.setProxyCredential` behave the same, as follows.
+- `setProxyCredential` returns `true` if the credentials are set. If they are empty or contain characters that cannot be used, it returns `false` and the credentials are not changed.
+- The credentials set with `setProxyCredential` are also used for subsequent connections (they are kept until `applyProxy` is called).
+
+> [!NOTE]
+> `onProxyAuthRequired` is called once per authentication request.  
+> If the Activity is recreated, for example by rotating the screen, keep the passed `responder` in your app and restore the screen for entering credentials.

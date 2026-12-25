@@ -14,6 +14,7 @@ Optimal In-App Remote SDK for Android は、 Android アプリの遠隔支援を
   1. 英語、日本語
      - デフォルト言語は英語です
   1. インターネットに接続できるネットワーク環境
+     - プロキシサーバー経由の接続に対応する場合は[CUSTOMIZE.md](./docs/CUSTOMIZE.md)を参照してください
 - 開発環境
   - Android Studio
 
